@@ -1,6 +1,6 @@
 import { FormEvent, useState } from 'react';
 import { FixedWidthBtn } from './FixedWidthBtn';
-import { Autocomplete, Box, createFilterOptions, Divider, FilterOptionsState, InputAdornment, TextField, Typography } from '@mui/material';
+import { Autocomplete, Box, Divider, TextField, Typography } from '@mui/material';
 import { adbCommand } from '../api';
 import { styles } from '../theme';
 import { v4 } from 'uuid';
