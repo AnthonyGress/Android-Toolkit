@@ -7,6 +7,7 @@ import { app, BrowserWindow, shell } from 'electron';
 import { routeHandler } from './api/ipcHandler';
 import { MainWindow } from './types';
 import { resolveHtmlPath, checkForUpdates, execPromise } from './utils';
+import { ensureAdb } from './utils/adbSetup';
 import { ADB_PATH, APK_PATH, IS_WIN, WINDOWS_RESOURCE_PATH } from './constants';
 // import AppUpdater from './utils/appUpdater';
 
@@ -36,7 +37,7 @@ const setupWinAdb = () => {
 };
 
 const initialize = () => {
-    !fs.existsSync(APK_PATH) && fs.mkdir(APK_PATH, (err) => {
+    !fs.existsSync(APK_PATH) && fs.mkdir(APK_PATH, { recursive: true }, (err) => {
         if (err) console.log(err);
     });
 
@@ -88,17 +89,19 @@ const createWindow = async () => {
         } else {
             mainWindow.show();
 
-            // start adb server when app starts
-            execPromise(`${ADB_PATH}adb start-server`).then(() => {
-                console.log('started adb server');
-                mainWindow?.webContents.send('startup', 'started adb server');
-            });
+            // start adb server when app starts (on macOS, installs adb first if it is missing)
+            const adbStartup = ensureAdb((message) => mainWindow?.webContents.send('startup', message))
+                .then(() => execPromise(`${ADB_PATH}adb start-server`))
+                .then(() => {
+                    console.log('started adb server');
+                    mainWindow?.webContents.send('startup', 'started adb server');
+                });
 
-            checkForUpdates().then((result) => {
-                const updateText = result ? '\n Update Available' : '';
+            Promise.allSettled([adbStartup, checkForUpdates()]).then(([adb, update]) => {
+                const updateText = update.status === 'fulfilled' && update.value ? '\n Update Available' : '';
+                const adbText = adb.status === 'rejected' ? `\n ADB failed to start: ${adb.reason?.message ?? adb.reason}` : '';
 
-                mainWindow?.webContents.send('startup', `Welcome to Android-Toolkit version ${app.getVersion()}${updateText}`);
-
+                mainWindow?.webContents.send('startup', `Welcome to Android-Toolkit version ${app.getVersion()}${updateText}${adbText}`);
             });
         }
     });
