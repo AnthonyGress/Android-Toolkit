@@ -62,9 +62,13 @@
         ]
       },
       "type": "distribution",
+      "notarize": false,
       "hardenedRuntime": true,
       "entitlements": "assets/entitlements.mac.plist",
       "entitlementsInherit": "assets/entitlements.mac.plist",
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "Android Toolkit uses the local network to connect to your Android devices over ADB."
+      },
       "gatekeeperAssess": false,
       "publish": "github"
     },

@@ -1,12 +1,14 @@
 import path from 'path';
 import { app, ipcMain } from 'electron';
 import { LAUNCHER_MANAGER_URL, POWERSHELL_CMD, REVANCED_YOUTUBE_URL,SMART_TUBE_URL,
-    REVANCED_SPOTIFY_URL, TERMINAL_CMD,WOLF_LAUNCHER_URL, APK_PATH, ADB_PATH, MICRO_G_URL, REVANCED_MANAGER_URL, YOUTUBE_URL, REDDIT_URL, REVANCED_REDDIT_URL, REVANCED_YTMUSIC_URL, REVANCED_TIKTOK_URL, INFINITY_REDDIT_URL, SPOTIFY_MOD_URL
+    REVANCED_SPOTIFY_URL, TERMINAL_CMD,WOLF_LAUNCHER_URL, APK_PATH, ADB_PATH, IS_MAC, MICRO_G_URL, REVANCED_MANAGER_URL, YOUTUBE_URL, REDDIT_URL, REVANCED_REDDIT_URL, REVANCED_YTMUSIC_URL, REVANCED_TIKTOK_URL, INFINITY_REDDIT_URL, SPOTIFY_MOD_URL
 } from '../constants';
 import { executeCmd, batchInstall } from '../utils';
+import { ensureAdb } from '../utils/adbSetup';
 import { startUpdate } from '../utils/appUpdater';
 import { downloadFile } from '../utils/downloadFile';
 import { execPromise, spawnShell } from '../utils/executeCmd';
+import { runWithLocalNetworkRecovery } from '../utils/localNetwork';
 
 export const routeHandler = () => {
     // listen for messages from renderer at these routes
@@ -41,7 +43,16 @@ export const routeHandler = () => {
         }
     });
 
-    ipcMain.on('adbChannel', (event, args: string) => {
+    ipcMain.on('adbChannel', async (event, args: string) => {
+        try {
+            // on macOS, installs adb first if it is missing
+            await ensureAdb((message) => event.reply('adbResponse', message));
+        } catch (error: any) {
+            console.log(error);
+            event.reply('adbResponse', `Error: could not set up ADB - ${error.message}`);
+            return;
+        }
+
         const command = `${ADB_PATH}${args}`;
         console.log(command);
 
@@ -55,7 +66,19 @@ export const routeHandler = () => {
 
             // Use the full command path for pairing
             const fullPairCommand = `${ADB_PATH}${pairCommand}`;
+
+            if (IS_MAC) {
+                // pairing code passed as an argument so the command can be retried
+                runWithLocalNetworkRecovery(`${fullPairCommand} ${pairingCode}`, event, 'adbResponse');
+                return;
+            }
+
             spawnShell(fullPairCommand, event, 'adbResponse', pairingCode);
+            return;
+        }
+
+        if (IS_MAC && args.startsWith('adb connect ')) {
+            runWithLocalNetworkRecovery(command, event, 'adbResponse');
             return;
         }
 

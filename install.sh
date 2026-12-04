@@ -27,7 +27,9 @@ install_adb() {
 
     if [[ "$OS" == "Darwin" ]]
     then
-        curl -sL -o ~/Downloads/platform-tools-latest-darwin.zip https://dl.google.com/android/repository/platform-tools-latest-darwin.zip && unzip -qo ~/Downloads/platform-tools-latest-darwin.zip -d /Applications/"Android Toolkit.app"/Contents/
+        # The app downloads adb itself on first launch (into ~/Library/Application Support/Android Toolkit).
+        # Nothing may be unzipped into the .app: it breaks the code signature and macOS blocks it once the app has run.
+        echo "ADB is installed by the app on first launch"
     elif [[ "$OS" == "Linux" ]]
     then
         mkdir /usr/bin/Android-Toolkit
@@ -37,11 +39,11 @@ install_adb() {
 
 cleanUp(){
     echo -e "\n---------------------- Cleaning Up ----------------------"
-    rm ~/Downloads/platform-tools-latest-darwin.zip
+    rm -f ~/Downloads/platform-tools-latest-darwin.zip
 
     if [[ "$OS" == "Darwin" ]]
     then
-        rm ~/Downloads/Android-Toolkit.zip
+        rm -f ~/Downloads/Android-Toolkit.zip
     fi
 }
 
